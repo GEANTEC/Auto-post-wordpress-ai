@@ -1,23 +1,89 @@
 @import "tailwindcss";
 
-@layer base {
-  :root {
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-  }
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
 
-  body {
-    font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  }
+:root {
+  color-scheme: dark;
+  --sirus-void: #070512;
+  --sirus-deep: #261C46;
+  --sirus-cyan: #4EF0E1;
+  --sirus-violet: #7731E9;
+}
 
-  code, pre, .font-mono {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-  }
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background: radial-gradient(circle at 75% 20%, rgba(119, 49, 233, 0.22) 0%, rgba(18, 12, 38, 0.96) 55%, #070512 100%) !important;
+  color: #ffffff !important;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+/* Lusion DDD 2024 3D Color & Glassmorphic Re-theme (preserves original columns & structure) */
+.bg-slate-50 {
+  background: radial-gradient(circle at 80% 15%, rgba(78, 240, 225, 0.08) 0%, rgba(38, 28, 70, 0.55) 38%, #070512 100%) !important;
+}
+
+.bg-white {
+  background: linear-gradient(155deg, rgba(38, 28, 70, 0.72) 0%, rgba(14, 10, 30, 0.88) 100%) !important;
+  backdrop-filter: blur(18px);
+}
+
+.bg-slate-100, .bg-slate-50\/50, .bg-slate-50\/80 {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+.bg-slate-900, .bg-slate-950 {
+  background-color: #4EF0E1 !important;
+  color: #070512 !important;
+}
+
+.bg-slate-900:hover, .hover\:bg-slate-800:hover {
+  background-color: #ffffff !important;
+  color: #070512 !important;
+}
+
+.text-slate-900, .text-slate-800 {
+  color: #ffffff !important;
+}
+
+.text-slate-700, .text-slate-600 {
+  color: #C4BEE0 !important;
+}
+
+.text-slate-500, .text-slate-400 {
+  color: #9A92C2 !important;
+}
+
+.border-slate-200, .border-slate-300, .border-slate-100, .divide-slate-200 > :not(:last-child), .divide-slate-100 > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.13) !important;
+}
+
+.hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover {
+  background-color: rgba(78, 240, 225, 0.08) !important;
+}
+
+input, select, textarea {
+  background-color: rgba(7, 5, 18, 0.72) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: #4EF0E1 !important;
+  box-shadow: 0 0 0 2px rgba(78, 240, 225, 0.25) !important;
+}
+
+.text-sky-600, .text-blue-600, .text-indigo-600, .text-emerald-600 {
+  color: #4EF0E1 !important;
+}
+
+.bg-sky-50, .bg-blue-50, .bg-indigo-50, .bg-emerald-50 {
+  background-color: rgba(78, 240, 225, 0.12) !important;
+  border-color: rgba(78, 240, 225, 0.35) !important;
+}
