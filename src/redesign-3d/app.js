@@ -254,7 +254,11 @@ document.addEventListener('DOMContentLoaded', () => {
           const res = await api.login(String(fd.get('email')).trim(), String(fd.get('password')));
           saveSession(res.token, res.user);
           closeAuth();
-          dashboard.enter(res.user);
+          if (window.parent !== window) {
+            window.parent.postMessage({ type: 'SIRUS_AUTH_SUCCESS', token: res.token, user: res.user }, '*');
+          } else {
+            dashboard.enter(res.user);
+          }
         } else if (view === 'register') {
           const localeMap = { pt: 'pt-BR', es: 'es', en: 'en' };
           const res = await api.register({
@@ -266,7 +270,11 @@ document.addEventListener('DOMContentLoaded', () => {
           });
           saveSession(res.token, res.user);
           closeAuth();
-          dashboard.enter(res.user);
+          if (window.parent !== window) {
+            window.parent.postMessage({ type: 'SIRUS_AUTH_SUCCESS', token: res.token, user: res.user }, '*');
+          } else {
+            dashboard.enter(res.user);
+          }
         } else {
           const res = await api.forgotPassword(String(fd.get('email')).trim());
           if (authFeedback) {

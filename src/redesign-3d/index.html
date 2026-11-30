@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto Post WordPress AI — Painel Editorial 3D</title>
+  <meta name="description" content="Automação editorial com IA e sincronização WordPress — Sirus Company. Arquitetura PostgreSQL, BullMQ, Segurança RBAC e Gateway Multi-LLM." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Full-bleed WebGL 3D Canvas -->
+  <canvas id="webgl-canvas" aria-hidden="true"></canvas>
+
+  <!-- Subtle atmospheric vignette & botanical/grid overlay -->
+  <div class="atmosphere-overlay" aria-hidden="true"></div>
+
+  <!-- Custom Interactive Reticle Cursor (DDD 2024 style) -->
+  <div id="cursor-reticle" aria-hidden="true">
+    <div class="reticle-ring"></div>
+    <div class="reticle-dot"></div>
+  </div>
+
+  <!-- Persistent Top Chrome (Lusion DDD 2024 style) -->
+  <header id="header">
+    <a href="#hero" class="header-logo" id="header-logo" aria-label="Auto Post WordPress AI">
+      <span class="logo-badge">AP</span>
+      <span class="logo-wordmark">
+        <strong>AUTO POST</strong>
+        <small>WORDPRESS AI</small>
+      </span>
+    </a>
+
+    <div class="header-center">
+      <button type="button" class="pill-btn pill-btn--white" id="btn-toggle-3d-mode" title="Alternar forma 3D">
+        <span class="pill-dot"></span>
+        <span id="label-3d-mode">MODO 3D: MONOLITO S</span>
+      </button>
+    </div>
+
+    <div class="header-right">
+      <div class="lang-switcher" role="group" aria-label="Idioma">
+        <button type="button" class="lang-btn is-active" data-lang="pt">PT-BR</button>
+        <button type="button" class="lang-btn" data-lang="es">ES</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+
+      <button type="button" class="audio-btn" id="btn-audio" aria-label="Alternar áudio ambiente" title="Áudio ambiente">
+        <canvas id="audio-wave" width="44" height="44"></canvas>
+      </button>
+
+      <button type="button" class="pill-btn pill-btn--dark" id="btn-open-auth-top">
+        <span data-i18n="nav_signin">ENTRAR</span>
+        <span class="pill-dot"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Scroll Container -->
+  <main id="app-container">
+    <!-- Section 1: Hero Split-Screen over Live 3D -->
+    <section id="hero" class="hero-section">
+      <div class="hero-left" id="hero-meta">
+        <div class="hero-eyebrow">
+          <span class="eyebrow-top">SIRUS COMPANY</span>
+          <span class="eyebrow-sub" data-i18n="hero_eyebrow">AUTOMAÇÃO EDITORIAL · MULTI-LLM · WORDPRESS</span>
+        </div>
+
+        <h1 class="hero-title">
+          <span>Auto Post</span>
+          <span>WordPress</span>
+          <span class="accent-cyan">AI</span>
+        </h1>
+
+        <p class="hero-desc" data-i18n="hero_desc">
+          Automação editorial com inteligência artificial, filas assíncronas resilientes e sincronização nativa com WordPress em tempo real.
+        </p>
+
+        <div class="hero-actions">
+          <button type="button" class="pill-btn pill-btn--cyan" id="btn-hero-signin">
+            <span class="pill-dot"></span>
+            <span data-i18n="hero_cta_login">ACESSAR PLATAFORMA</span>
+          </button>
+          <button type="button" class="pill-btn pill-btn--outline" id="btn-hero-register">
+            <span data-i18n="hero_cta_register">CRIAR CONTA</span>
+          </button>
+        </div>
+
+        <div class="hero-services">
+          <div class="services-label" data-i18n="stack_label">ARQUITETURA &amp; STACK</div>
+          <ul class="services-list">
+            <li>PostgreSQL + Redis Cache</li>
+            <li>Filas BullMQ Assíncronas</li>
+            <li>Gateway Multi-LLM (Gemini · Llama · OpenRouter)</li>
+            <li>Segurança JWT HS256 &amp; RBAC</li>
+            <li>Sincronização WordPress REST</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Right Side: Open 3D Stage & Interactive Hint -->
+      <div class="hero-right">
+        <div class="stage-hud-top">
+          <span class="hud-chip">
+            <span class="hud-pulse"></span>
+            <span>WEBGL 3D PARTICLE ENGINE · 18K POINTS</span>
+          </span>
+        </div>
+
+        <div class="stage-hud-bottom">
+          <span class="hint-interact" data-i18n="hint_interact">MOVA O CURSOR PARA INTERAGIR · CLIQUE PARA PULSAR</span>
+          <a href="#showcase" class="scroll-explore" id="btn-scroll-explore">
+            <span data-i18n="scroll_explore">SCROLL TO EXPLORE</span>
+            <span class="arrows">&gt;&gt;</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Horizontal / Scroll-Driven 3D Showcase -->
+    <section id="showcase" class="showcase-section">
+      <div class="showcase-sticky">
+        <div class="showcase-header">
+          <div class="showcase-counter font-mono" id="showcase-counter">01 / 04</div>
+          <div class="showcase-nav">
+            <button type="button" class="nav-circle-btn" id="btn-prev-card" aria-label="Anterior">←</button>
+            <button type="button" class="nav-circle-btn" id="btn-next-card" aria-label="Próximo">→</button>
+          </div>
+        </div>
+
+        <div class="showcase-track-viewport">
+          <div class="showcase-track" id="showcase-track">
+            <!-- Card 01 -->
+            <article class="showcase-card is-active" data-index="0">
+              <div class="card-badge font-mono">01 // CORE PERSISTENCE</div>
+              <div class="card-visual">
+                <svg viewBox="0 0 360 170" class="card-svg" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#4EF0E1" stop-opacity="0.38" />
+                      <stop offset="100%" stop-color="#4EF0E1" stop-opacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="12" y="14" width="158" height="44" rx="10" fill="rgba(255,255,255,0.04)" stroke="rgba(78,240,225,0.28)" />
+                  <text x="26" y="33" fill="#94A3B8" font-size="9" font-family="JetBrains Mono">POSTGRESQL POOL</text>
+                  <text x="26" y="49" fill="#4EF0E1" font-size="14" font-weight="600" font-family="JetBrains Mono">99.98% UP</text>
+
+                  <rect x="188" y="14" width="160" height="44" rx="10" fill="rgba(255,255,255,0.04)" stroke="rgba(119,49,233,0.45)" />
+                  <text x="202" y="33" fill="#94A3B8" font-size="9" font-family="JetBrains Mono">BULLMQ WORKERS</text>
+                  <text x="202" y="49" fill="#FFFFFF" font-size="14" font-weight="600" font-family="JetBrains Mono">1.8 ms LAT</text>
+
+                  <path d="M 16 142 L 64 118 L 116 128 L 168 88 L 224 102 L 284 72 L 344 78 L 344 154 L 16 154 Z" fill="url(#chartGrad)" />
+                  <path d="M 16 142 L 64 118 L 116 128 L 168 88 L 224 102 L 284 72 L 344 78" fill="none" stroke="#4EF0E1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                  <circle cx="168" cy="88" r="4" fill="#4EF0E1" />
+                  <circle cx="284" cy="72" r="5" fill="#FFFFFF" stroke="#4EF0E1" stroke-width="2" />
+                </svg>
+              </div>
+              <h2 data-i18n="card1_title">Arquitetura Base PostgreSQL &amp; Filas BullMQ</h2>
+              <p data-i18n="card1_desc">Camada de persistência relacional padronizada com suporte opcional a cache Redis e processamento assíncrono resiliente.</p>
+              <div class="card-footer font-mono" data-i18n="card1_metric">Latência média de consulta · 1.8 ms</div>
+            </article>
+
+            <!-- Card 02 -->
+            <article class="showcase-card" data-index="1">
+              <div class="card-badge font-mono">02 // HARDENED SECURITY</div>
+              <div class="card-visual">
+                <svg viewBox="0 0 360 170" class="card-svg" aria-hidden="true">
+                  <circle cx="180" cy="85" r="56" fill="rgba(78,240,225,0.06)" stroke="rgba(78,240,225,0.35)" stroke-dasharray="6 4" />
+                  <circle cx="180" cy="85" r="38" fill="rgba(119,49,233,0.16)" stroke="#7731E9" stroke-width="2" />
+                  <path d="M164 86 L175 97 L198 73" fill="none" stroke="#4EF0E1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+                  <text x="24" y="34" fill="#94A3B8" font-size="10" font-family="JetBrains Mono">JWT HS256</text>
+                  <text x="272" y="34" fill="#94A3B8" font-size="10" font-family="JetBrains Mono">RBAC</text>
+                  <text x="24" y="146" fill="#94A3B8" font-size="10" font-family="JetBrains Mono">HMAC WEBHOOKS</text>
+                  <text x="256" y="146" fill="#4EF0E1" font-size="10" font-family="JetBrains Mono">RATE LIMIT</text>
+                </svg>
+              </div>
+              <h2 data-i18n="card2_title">Segurança Blindada em Todas as Camadas</h2>
+              <p data-i18n="card2_desc">Assinatura JWT HS256, proteção de rotas por nível de acesso (RBAC), validação HMAC para webhooks e rate limiting adaptativo.</p>
+              <div class="card-footer font-mono" data-i18n="card2_metric">Validação criptográfica · SHA-256 / Scrypt</div>
+            </article>
+
+            <!-- Card 03 -->
+            <article class="showcase-card" data-index="2">
+              <div class="card-badge font-mono">03 // MULTI-LLM GATEWAY</div>
+              <div class="card-visual">
+                <svg viewBox="0 0 360 170" class="card-svg" aria-hidden="true">
+                  <line x1="82" y1="85" x2="180" y2="42" stroke="rgba(78,240,225,0.45)" stroke-width="1.5" />
+                  <line x1="82" y1="85" x2="180" y2="128" stroke="rgba(119,49,233,0.65)" stroke-width="1.5" />
+                  <line x1="180" y1="42" x2="282" y2="85" stroke="rgba(78,240,225,0.45)" stroke-width="1.5" />
+                  <line x1="180" y1="128" x2="282" y2="85" stroke="rgba(119,49,233,0.65)" stroke-width="1.5" />
+
+                  <rect x="26" y="65" width="96" height="40" rx="10" fill="#130E29" stroke="#4EF0E1" />
+                  <text x="74" y="89" text-anchor="middle" fill="#FFFFFF" font-size="11" font-family="JetBrains Mono">GEMINI</text>
+
+                  <rect x="132" y="22" width="96" height="40" rx="10" fill="#130E29" stroke="#7731E9" />
+                  <text x="180" y="46" text-anchor="middle" fill="#FFFFFF" font-size="11" font-family="JetBrains Mono">OPENROUTER</text>
+
+                  <rect x="132" y="108" width="96" height="40" rx="10" fill="#130E29" stroke="#7731E9" />
+                  <text x="180" y="132" text-anchor="middle" fill="#FFFFFF" font-size="11" font-family="JetBrains Mono">META LLAMA</text>
+
+                  <rect x="244" y="65" width="90" height="40" rx="10" fill="rgba(78,240,225,0.14)" stroke="#4EF0E1" />
+                  <text x="289" y="89" text-anchor="middle" fill="#4EF0E1" font-size="11" font-weight="600" font-family="JetBrains Mono">WP SYNC</text>
+                </svg>
+              </div>
+              <h2 data-i18n="card3_title">Gateway Multi-LLM e Auditoria Completa</h2>
+              <p data-i18n="card3_desc">Integração nativa no servidor para Google Gemini, OpenRouter e Meta Llama com rastreabilidade integral de eventos.</p>
+              <div class="card-footer font-mono" data-i18n="card3_metric">Provedores integrados · Gemini · OpenRouter · Llama</div>
+            </article>
+
+            <!-- Card 04: Technical Pipeline (DDD 2024 Houdini/VEX tribute) -->
+            <article class="showcase-card showcase-card--code" data-index="3">
+              <div class="card-badge font-mono">04 // PROCEDURAL EDITORIAL PIPELINE</div>
+              <div class="card-visual">
+                <pre class="code-preview font-mono"><code>// Editorial Node Graph -> WordPress
+@pipeline.dispatch({
+  source: "multi_llm_gateway",
+  queue:  "bullmq:editorial_publish",
+  target: "wordpress_rest_v2",
+  audit:  "sha256_verified"
+});
+// Status: READY · Latency 1.8ms</code></pre>
+              </div>
+              <h2 data-i18n="card4_title">Publicação Autônoma &amp; Telemetria</h2>
+              <p data-i18n="card4_desc">Da geração semântica à publicação no WordPress com logs auditáveis, fila de retry automático e painel em tempo real.</p>
+              <div class="card-footer font-mono">
+                <button type="button" class="inline-cyan-btn" id="btn-card-login" data-i18n="card4_cta">Acessar Painel Editorial →</button>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="showcase-progress">
+          <div class="progress-track">
+            <div class="progress-fill" id="showcase-progress-fill"></div>
+          </div>
+          <div class="progress-dots" id="progress-dots">
+            <button type="button" class="dot is-active" data-index="0" aria-label="Slide 1"></button>
+            <button type="button" class="dot" data-index="1" aria-label="Slide 2"></button>
+            <button type="button" class="dot" data-index="2" aria-label="Slide 3"></button>
+            <button type="button" class="dot" data-index="3" aria-label="Slide 4"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Light Drawer Transition (DDD 2024 "Next Project" aesthetic) -->
+    <section id="next-drawer" class="next-drawer-section">
+      <div class="drawer-inner">
+        <div class="drawer-meta font-mono" data-i18n="drawer_eyebrow">PRÓXIMO PASSO // AMBIENTE DE PRODUÇÃO</div>
+        <h2 class="drawer-title">Painel Editorial</h2>
+        <p class="drawer-subtitle" data-i18n="drawer_desc">Entre com suas credenciais corporativas da Sirus Company ou solicite acesso à plataforma.</p>
+        <button type="button" class="drawer-cta" id="btn-drawer-open-auth">
+          <span data-i18n="drawer_cta">ABRIR PORTAL DE ACESSO</span>
+          <span class="drawer-arrow">────→</span>
+        </button>
+      </div>
+      <footer class="site-footer font-mono">
+        <span>Auto Post WordPress AI · Sirus Company</span>
+        <span>PostgreSQL · Multi-LLM · WP Plugin</span>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Internal Dashboard Shell (Authenticated, Lusion 3D Glassmorphic Style) -->
+  <section id="dashboard-shell" class="dashboard-shell" aria-hidden="true">
+    <header class="dash-header">
+      <div class="header-logo">
+        <span class="logo-badge">AP</span>
+        <span class="logo-wordmark">
+          <strong>AUTO POST</strong>
+          <small>PAINEL EDITORIAL</small>
+        </span>
+      </div>
+
+      <nav class="dash-tabs" aria-label="Navegação do painel">
+        <button type="button" class="dash-tab-btn is-active" data-tab="overview">Visão Geral</button>
+        <button type="button" class="dash-tab-btn" data-tab="scraper">Fontes &amp; Artigos</button>
+        <button type="button" class="dash-tab-btn" data-tab="wordpress">Sites WordPress</button>
+        <button type="button" class="dash-tab-btn" data-tab="logs">Logs &amp; Auditoria</button>
+        <button type="button" class="dash-tab-btn" data-tab="settings">Configurações</button>
+      </nav>
+
+      <div class="dash-user-area">
+        <span id="dash-user-badge" class="hud-chip font-mono">ADMIN</span>
+        <button type="button" class="pill-btn pill-btn--dark btn-sm" id="btn-dash-logout">
+          <span>SAIR</span>
+          <span class="pill-dot"></span>
+        </button>
+      </div>
+    </header>
+
+    <div id="dash-status-banner" class="dash-status-banner font-mono" role="status"></div>
+
+    <div class="dash-content">
+      <!-- View 1: Overview -->
+      <div class="dash-view is-active" data-view="overview">
+        <div class="kpi-grid">
+          <div class="glass-panel kpi-card"><span class="font-mono">USUÁRIOS TOTAIS</span><strong id="kpi-users">—</strong></div>
+          <div class="glass-panel kpi-card"><span class="font-mono">USUÁRIOS ATIVOS</span><strong id="kpi-active">—</strong></div>
+          <div class="glass-panel kpi-card"><span class="font-mono">LOGINS (30D)</span><strong id="kpi-logins">—</strong></div>
+          <div class="glass-panel kpi-card"><span class="font-mono">AÇÕES (30D)</span><strong id="kpi-actions">—</strong></div>
+        </div>
+
+        <div class="dash-two-col">
+          <div class="glass-panel">
+            <div class="panel-title font-mono">ATIVIDADE EDITORIAL (14 DIAS)</div>
+            <svg id="dash-metrics-svg" viewBox="0 0 520 140" class="dash-svg"></svg>
+            <div id="infra-grid" class="infra-grid"></div>
+          </div>
+
+          <div class="glass-panel">
+            <div class="panel-title font-mono">GATEWAY MULTI-LLM // PLAYGROUND</div>
+            <form id="form-llm-exec" class="dash-form">
+              <select id="llm-provider" class="glass-input">
+                <option value="gemini">Google Gemini</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="llama">Meta Llama</option>
+              </select>
+              <textarea id="llm-prompt" class="glass-input" rows="3" placeholder="Digite um prompt editorial para testar o gateway..."></textarea>
+              <button type="submit" class="pill-btn pill-btn--cyan btn-sm">Executar no Gateway →</button>
+            </form>
+            <pre id="llm-output" class="code-preview font-mono"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 2: Scraper & Articles -->
+      <div class="dash-view" data-view="scraper">
+        <div class="dash-two-col">
+          <div class="glass-panel">
+            <div class="panel-title font-mono">FONTES MONITORADAS</div>
+            <div id="scraper-sources-list" class="glass-list"></div>
+          </div>
+          <div class="glass-panel">
+            <div class="panel-title font-mono">ARTIGOS CAPTURADOS</div>
+            <div id="scraper-articles-list" class="glass-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 3: WordPress Sites -->
+      <div class="dash-view" data-view="wordpress">
+        <div class="panel-actions-bar">
+          <div class="panel-title font-mono">SITES WORDPRESS CONECTADOS</div>
+          <button type="button" class="pill-btn pill-btn--outline btn-sm" id="btn-wp-plugin-download">Baixar Plugin WP (.zip)</button>
+        </div>
+        <div id="wp-sites-list" class="wp-grid"></div>
+      </div>
+
+      <!-- View 4: Logs & Audit -->
+      <div class="dash-view" data-view="logs">
+        <div class="glass-panel">
+          <div class="panel-actions-bar">
+            <div class="panel-title font-mono">AUDITORIA EM TEMPO REAL</div>
+            <div class="logs-filters">
+              <select id="logs-category" class="glass-input glass-input--sm">
+                <option value="all">Todas categorias</option>
+                <option value="auth">Auth</option>
+                <option value="llm">Multi-LLM</option>
+                <option value="wordpress">WordPress</option>
+                <option value="scraping">Scraping</option>
+                <option value="queue">BullMQ</option>
+                <option value="security">Security</option>
+              </select>
+              <input id="logs-search" type="search" class="glass-input glass-input--sm" placeholder="Buscar logs..." />
+              <button type="button" class="pill-btn pill-btn--cyan btn-sm" id="btn-logs-refresh">Atualizar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="logs-table">
+              <thead>
+                <tr><th>Data</th><th>Categoria</th><th>Ação</th><th>Ator</th><th>Latência</th></tr>
+              </thead>
+              <tbody id="logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 5: Settings -->
+      <div class="dash-view" data-view="settings">
+        <div class="glass-panel" style="max-width: 620px;">
+          <div class="panel-title font-mono">CONFIGURAÇÕES DA PLATAFORMA</div>
+          <form id="form-dash-settings" class="dash-form">
+            <label class="field">
+              <span>Nome da Plataforma</span>
+              <input id="set-platform-name" type="text" class="glass-input" />
+            </label>
+            <label class="field">
+              <span>Provedor AI Principal</span>
+              <select id="set-ai-provider" class="glass-input">
+                <option value="gemini">Google Gemini</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="llama">Meta Llama</option>
+                <option value="mcp-agy">MCP AGY</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Modelo Ativo</span>
+              <input id="set-ai-model" type="text" class="glass-input" readonly />
+            </label>
+            <label class="field">
+              <span>Temperatura AI</span>
+              <input id="set-ai-temp" type="number" step="0.1" min="0" max="2" class="glass-input" />
+            </label>
+            <button type="submit" class="pill-btn pill-btn--cyan btn-sm">Salvar Configurações</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Frosted Deep-Purple Glassmorphic Auth Modal (DDD 2024 Card 5 style) -->
+  <div id="auth-modal" class="auth-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="auth-heading">
+    <div class="auth-backdrop" id="auth-backdrop"></div>
+    <div class="auth-glass-panel">
+      <button type="button" class="auth-close" id="btn-close-auth" aria-label="Fechar">✕</button>
+
+      <div class="auth-header">
+        <span class="auth-kicker font-mono">AUTO POST WORDPRESS AI</span>
+        <h2 id="auth-heading" data-i18n="auth_login_title">Acesse sua conta</h2>
+        <div class="auth-badges font-mono">
+          <span>JWT HS256</span>
+          <span>•</span>
+          <span>RBAC PROTECTED</span>
+        </div>
+      </div>
+
+      <!-- View 1: Sign In -->
+      <form id="form-login" class="auth-form is-active" novalidate>
+        <label class="field">
+          <span data-i18n="field_email">Endereço de e-mail</span>
+          <input type="email" name="email" placeholder="nome@empresa.com" required />
+        </label>
+        <label class="field">
+          <span data-i18n="field_password">Senha</span>
+          <input type="password" name="password" data-i18n-placeholder="ph_password" placeholder="Digite sua senha" required />
+        </label>
+
+        <div class="form-row-end">
+          <button type="button" class="text-link" id="link-to-recovery" data-i18n="forgot_password">Esqueceu a senha?</button>
+        </div>
+
+        <button type="submit" class="submit-pill" data-i18n="btn_login_submit">Entrar na plataforma →</button>
+
+        <div class="form-switch">
+          <span data-i18n="no_account">Ainda não possui conta?</span>
+          <button type="button" class="text-link text-link--cyan" id="link-to-register" data-i18n="create_account">Criar conta</button>
+        </div>
+      </form>
+
+      <!-- View 2: Create Account -->
+      <form id="form-register" class="auth-form" novalidate>
+        <label class="field">
+          <span data-i18n="field_fullname">Nome completo</span>
+          <input type="text" name="fullname" placeholder="Ex: Ana Silva" required />
+        </label>
+        <label class="field">
+          <span data-i18n="field_email">Endereço de e-mail</span>
+          <input type="email" name="email" placeholder="nome@empresa.com" required />
+        </label>
+        <label class="field">
+          <span data-i18n="field_department">Departamento</span>
+          <input type="text" name="department" placeholder="Ex: Editorial / SEO" required />
+        </label>
+        <label class="field">
+          <span data-i18n="field_password">Senha</span>
+          <input type="password" name="password" data-i18n-placeholder="ph_password" placeholder="Digite sua senha" required />
+        </label>
+
+        <button type="submit" class="submit-pill" data-i18n="btn_register_submit">Concluir cadastro</button>
+
+        <div class="form-switch">
+          <button type="button" class="text-link text-link--cyan" id="link-register-to-login" data-i18n="back_to_login">Voltar para o login</button>
+        </div>
+      </form>
+
+      <!-- View 3: Password Recovery -->
+      <form id="form-recovery" class="auth-form" novalidate>
+        <label class="field">
+          <span data-i18n="field_email">Endereço de e-mail</span>
+          <input type="email" name="email" placeholder="nome@empresa.com" required />
+        </label>
+
+        <button type="submit" class="submit-pill" data-i18n="btn_recovery_submit">Enviar instruções por e-mail</button>
+
+        <div class="form-switch">
+          <button type="button" class="text-link text-link--cyan" id="link-recovery-to-login" data-i18n="recovery_back">Já possui um token de recuperação? Voltar para o login</button>
+        </div>
+      </form>
+
+      <div id="auth-feedback" class="auth-feedback" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
