@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "build": "mkdir -p dist && cp index.html dist/ && cp src/redesign-3d/* dist/",
+    "build": "vite build && mkdir -p dist/redesign-3d && cp src/redesign-3d/* dist/redesign-3d/",
     "preview": "vite preview",
     "collector": "node scripts/collector_runner.js",
     "clean": "rm -rf dist server.js",
