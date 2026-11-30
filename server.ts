@@ -2140,7 +2140,7 @@ async function startServer() {
         }
 
         // 2. Publicação agendada e autônoma para Sites WordPress
-        const wpSites = dbRepo.getWordPressSites().filter((site) => site.autoPublish && site.status === 'connected');
+        const wpSites = dbRepo.getWordPressSites().filter((site) => site.autoPublish && (site.status === 'connected' || site.status === 'error'));
         for (const site of wpSites) {
           const siteFreqMs = (site.publishFrequencyMinutes || 60) * 60 * 1000;
           const lastPubTime = site.lastPublishedAt ? new Date(site.lastPublishedAt).getTime() : 0;
