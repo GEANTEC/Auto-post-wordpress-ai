@@ -36,8 +36,14 @@ export async function getR2Config(): Promise<R2Config | null> {
   };
 }
 
+let cachedR2Client: { key: string; client: S3Client } | null = null;
+
 export function createR2Client(config: R2Config): S3Client {
-  return new S3Client({
+  const cacheKey = `${config.accountId}:${config.accessKeyId}:${config.bucketName}`;
+  if (cachedR2Client && cachedR2Client.key === cacheKey) {
+    return cachedR2Client.client;
+  }
+  const client = new S3Client({
     region: 'auto',
     endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
     credentials: {
@@ -45,6 +51,8 @@ export function createR2Client(config: R2Config): S3Client {
       secretAccessKey: config.secretAccessKey,
     },
   });
+  cachedR2Client = { key: cacheKey, client };
+  return client;
 }
 
 /**
@@ -99,7 +107,7 @@ export async function uploadArticleJson(article: CapturedArticle): Promise<strin
     r2_synced_at: new Date().toISOString(),
   };
 
-  const body = JSON.stringify(articlePayload, null, 2);
+  const body = JSON.stringify(articlePayload);
   const client = createR2Client(config);
 
   try {
@@ -123,7 +131,10 @@ export async function uploadArticleJson(article: CapturedArticle): Promise<strin
 /**
  * Atualiza os feeds agregados (recentes, fontes, datas, categorias, manifesto) no Cloudflare R2
  */
-export async function uploadFeedJson(articles: CapturedArticle[] = []): Promise<string | null> {
+export async function uploadFeedJson(
+  articles: CapturedArticle[] = [],
+  options?: { onlySourceIds?: string[]; onlyDates?: string[] }
+): Promise<string | null> {
   const config = await getR2Config();
   if (!config) return null;
 
@@ -172,7 +183,7 @@ export async function uploadFeedJson(articles: CapturedArticle[] = []): Promise<
       new PutObjectCommand({
         Bucket: config.bucketName,
         Key: key,
-        Body: Buffer.from(JSON.stringify(payload, null, 2), 'utf-8'),
+        Body: Buffer.from(JSON.stringify(payload), 'utf-8'),
         ContentType: 'application/json; charset=utf-8',
         CacheControl: `public, max-age=${maxAge}, s-maxage=${maxAge * 2}`,
       })
@@ -205,7 +216,10 @@ export async function uploadFeedJson(articles: CapturedArticle[] = []): Promise<
       datas: {},
     };
 
+    const allowedSources = options?.onlySourceIds ? new Set(options.onlySourceIds) : null;
     for (const [sId, items] of Object.entries(bySource)) {
+      availableFeeds.fontes[sId] = `${config.publicUrl}/feed/fontes/${sId}.json`;
+      if (allowedSources && !allowedSources.has(sId)) continue;
       const sourceName = items[0]?.source_name || sId;
       const sourcePayload = {
         timezone: 'America/Recife',
@@ -214,10 +228,9 @@ export async function uploadFeedJson(articles: CapturedArticle[] = []): Promise<
         source_name: sourceName,
         updated_at: now.toISOString(),
         total_items: items.length,
-        items,
+        items: items.slice(0, 50),
       };
       await uploadJson(`feed/fontes/${sId}.json`, sourcePayload, 60);
-      availableFeeds.fontes[sId] = `${config.publicUrl}/feed/fontes/${sId}.json`;
     }
 
     // 3. Feeds Consolidados por Dia
@@ -228,16 +241,18 @@ export async function uploadFeedJson(articles: CapturedArticle[] = []): Promise<
       byDate[dt].push(it);
     }
 
+    const allowedDates = options?.onlyDates ? new Set(options.onlyDates) : null;
     for (const [dt, dayItems] of Object.entries(byDate)) {
+      availableFeeds.datas[dt] = `${config.publicUrl}/feed/datas/${dt}.json`;
+      if (allowedDates && !allowedDates.has(dt)) continue;
       const daySummary = {
         timezone: 'America/Recife',
         date: dt,
         updated_at: now.toISOString(),
         total_items: dayItems.length,
-        items: dayItems,
+        items: dayItems.slice(0, 100),
       };
       await uploadJson(`feed/datas/${dt}.json`, daySummary, 300);
-      availableFeeds.datas[dt] = `${config.publicUrl}/feed/datas/${dt}.json`;
     }
 
     // 4. Índice / Manifesto de Feeds

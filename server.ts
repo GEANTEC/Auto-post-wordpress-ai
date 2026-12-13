@@ -2119,7 +2119,10 @@ async function startServer() {
     // Background Autonomous Scraping Loop (Cadência por frequência individual de cada fonte)
     console.log(`[Collector Background] Agendador automático por frequência ativado (verificação a cada 60s).`);
 
+    let isCollectorRunning = false;
     setInterval(async () => {
+      if (isCollectorRunning) return;
+      isCollectorRunning = true;
       try {
         const sources = dbRepo.getNewsSources().filter((s) => s.active);
         if (sources.length === 0) return;
@@ -2135,6 +2138,8 @@ async function startServer() {
               await scrapeSource(s.id);
             } catch (err: any) {
               console.warn(`[Collector Background] Erro ao coletar fonte "${s.name}" (${s.id}):`, err.message);
+              // Atualiza lastScrapedAt mesmo em caso de erro para respeitar o intervalo e evitar loop a cada 60s
+              dbRepo.updateNewsSource(s.id, { lastScrapedAt: new Date().toISOString() });
             }
           }
         }
@@ -2179,6 +2184,8 @@ async function startServer() {
         }
       } catch (cycleErr: any) {
         console.error('[Collector Background] Erro no ciclo de coleta:', cycleErr.message);
+      } finally {
+        isCollectorRunning = false;
       }
     }, 60 * 1000);
   });

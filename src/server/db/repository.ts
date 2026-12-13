@@ -133,6 +133,8 @@ class PostgresRepository {
   private pool: pg.Pool | null = null;
   private isPgConnected = false;
   private articlePublications = new Map<string, { wpPostId?: number; permalink?: string; publishedAt: string }>();
+  private knownArticleUrls = new Set<string>();
+  private readonly MAX_IN_MEMORY_ARTICLES = 300;
 
   constructor() {
     this.state = this.loadOrInitialize();
@@ -287,8 +289,20 @@ class PostgresRepository {
       createdAt: new Date(r.created_at).toISOString(),
     }));
 
-    // Captured Articles
-    const articlesRes = await this.pool.query('SELECT * FROM captured_articles ORDER BY created_at DESC LIMIT 5000');
+    // Captured Articles (keep only the most recent in RAM to prevent multi-GB heap growth;
+    // keep a lightweight Set of normalized URLs for full-history deduplication)
+    const urlsRes = await this.pool.query('SELECT original_url FROM captured_articles');
+    this.knownArticleUrls.clear();
+    for (const r of urlsRes.rows) {
+      if (r.original_url) {
+        this.knownArticleUrls.add(this.normalizeArticleUrl(r.original_url));
+      }
+    }
+
+    const articlesRes = await this.pool.query(
+      'SELECT * FROM captured_articles ORDER BY created_at DESC LIMIT $1',
+      [this.MAX_IN_MEMORY_ARTICLES]
+    );
     this.state.capturedArticles = articlesRes.rows.map((r: any) => ({
       id: r.id,
       sourceId: r.source_id,
@@ -330,15 +344,20 @@ class PostgresRepository {
         });
       }
 
-      // Preenche publishedSiteIds em cada artigo
-      for (const art of this.state.capturedArticles) {
-        const siteIds: string[] = [];
-        for (const [key] of this.articlePublications.entries()) {
-          const [artId, siteId] = key.split(':');
-          if (artId === art.id && !siteIds.includes(siteId)) {
-            siteIds.push(siteId);
-          }
+      // Preenche publishedSiteIds em cada artigo (O(N + M) via Map)
+      const sitesByArticle = new Map<string, string[]>();
+      for (const [key] of this.articlePublications.entries()) {
+        const [artId, siteId] = key.split(':');
+        if (!artId || !siteId) continue;
+        let list = sitesByArticle.get(artId);
+        if (!list) {
+          list = [];
+          sitesByArticle.set(artId, list);
         }
+        if (!list.includes(siteId)) list.push(siteId);
+      }
+      for (const art of this.state.capturedArticles) {
+        const siteIds = [...(sitesByArticle.get(art.id) || [])];
         if (art.wpSiteId && !siteIds.includes(art.wpSiteId)) {
           siteIds.push(art.wpSiteId);
         }
@@ -412,7 +431,11 @@ class PostgresRepository {
       console.warn('[PostgreSQL] Could not load system_settings, using defaults:', err.message);
     }
 
-    this.persist();
+    // When PostgreSQL is connected, Postgres is the source of truth — avoid dumping
+    // the entire in-memory state to JSON on disk.
+    if (!this.isPgConnected) {
+      this.persist();
+    }
   }
 
   private loadOrInitialize(): DatabaseSchemaState {
@@ -440,12 +463,19 @@ class PostgresRepository {
     return seed;
   }
 
+  private normalizeArticleUrl(url: string): string {
+    return url.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+  }
+
   private persist(state = this.state): void {
+    // When PostgreSQL is active, avoid serializing the entire in-memory store to disk
+    // on every write (prevents multi-GB V8 heap spikes and event-loop blocking).
+    if (this.isPgConnected) return;
     try {
       if (!fs.existsSync(DATA_DIR)) {
         fs.mkdirSync(DATA_DIR, { recursive: true });
       }
-      fs.writeFileSync(DB_FILE, JSON.stringify(state, null, 2), 'utf8');
+      fs.writeFileSync(DB_FILE, JSON.stringify(state), 'utf8');
     } catch {
       // Ignore write failures in read-only filesystems
     }
@@ -1145,12 +1175,10 @@ class PostgresRepository {
   }
 
   public checkArticleUrlExists(url: string): boolean {
+    const cleanUrl = this.normalizeArticleUrl(url);
+    if (this.knownArticleUrls.has(cleanUrl)) return true;
     if (!this.state.capturedArticles) this.state.capturedArticles = [];
-    const cleanUrl = url.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
-    return this.state.capturedArticles.some((a) => {
-      const existing = a.originalUrl.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
-      return existing === cleanUrl;
-    });
+    return this.state.capturedArticles.some((a) => this.normalizeArticleUrl(a.originalUrl) === cleanUrl);
   }
 
   public createCapturedArticle(data: Omit<CapturedArticle, 'id' | 'createdAt'>): CapturedArticle {
@@ -1161,9 +1189,10 @@ class PostgresRepository {
       id: `art_${crypto.randomBytes(6).toString('hex')}`,
       createdAt: now,
     };
+    this.knownArticleUrls.add(this.normalizeArticleUrl(article.originalUrl));
     this.state.capturedArticles.unshift(article);
-    if (this.state.capturedArticles.length > 5000) {
-      this.state.capturedArticles = this.state.capturedArticles.slice(0, 5000);
+    if (this.state.capturedArticles.length > this.MAX_IN_MEMORY_ARTICLES) {
+      this.state.capturedArticles = this.state.capturedArticles.slice(0, this.MAX_IN_MEMORY_ARTICLES);
     }
     this.persist();
 

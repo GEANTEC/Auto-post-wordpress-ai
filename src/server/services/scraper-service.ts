@@ -325,12 +325,16 @@ export async function scrapeSource(sourceId: string): Promise<{
     }
   }
 
-  // 4. Atualizar feeds agregados no Cloudflare R2 (Recife Timezone)
+  // 4. Atualizar feeds agregados no Cloudflare R2 apenas se houve artigo novo (evita egress desnecessário)
   const currentSettings = dbRepo.getSystemSettings();
-  if (currentSettings.r2AutoSync !== false) {
+  if (newCount > 0 && currentSettings.r2AutoSync !== false) {
     try {
       const recentArticles = dbRepo.getCapturedArticles({ limit: 100 });
-      await uploadFeedJson(recentArticles);
+      const todayRecife = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife' }).format(new Date());
+      await uploadFeedJson(recentArticles, {
+        onlySourceIds: [source.id],
+        onlyDates: [todayRecife],
+      });
     } catch (feedErr: any) {
       console.warn('[Scraper] Erro ao sincronizar feeds agregados no R2:', feedErr.message);
     }
